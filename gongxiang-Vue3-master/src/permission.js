@@ -12,7 +12,7 @@ import usePermissionStore from '@/store/modules/permission'
 
 NProgress.configure({ showSpinner: false })
 
-const whiteList = ['/login', '/register', '/student/login', '/student/register', '/admin/login', '/student/home', '/student/myReservations', '/student/reservation/success', '/student/attendance', '/admin/dashboard', '/admin/roomManage', '/admin/seatManage', '/admin/userManage', '/admin/reservationManage']
+const whiteList = ['/login', '/register', '/student/login', '/student/register', '/student/forgetPassword', '/admin/login', '/student/home', '/student/myReservations', '/student/reservation/success', '/student/attendance', '/admin/dashboard', '/admin/roomManage', '/admin/seatManage', '/admin/userManage', '/admin/reservationManage']
 
 const isWhiteList = (path) => {
   return whiteList.some(pattern => isPathMatch(pattern, path))

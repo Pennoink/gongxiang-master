@@ -2,15 +2,15 @@
   <div class="login">
     <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
       <h3 class="title">共享自习室预约系统 - 用户登录</h3>
-      <el-form-item prop="username">
+      <el-form-item prop="loginName">
         <el-input
-          v-model="loginForm.username"
+          v-model="loginForm.loginName"
           type="text"
           size="large"
           auto-complete="off"
-          placeholder="请输入用户名"
+          :placeholder="loginPlaceholder"
         >
-          <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
+          <template #prefix><svg-icon :icon-class="loginIcon" class="el-input__icon input-icon" /></template>
         </el-input>
       </el-form-item>
       <el-form-item prop="password">
@@ -40,7 +40,8 @@
           <router-link class="link-type" :to="'/student/register'">立即注册</router-link>
         </div>
       </el-form-item>
-      <div style="text-align: center; margin-top: 10px;">
+      <div style="text-align: center;">
+        <router-link class="link-type" :to="'/student/forgetPassword'" style="margin-right: 20px;">忘记密码？</router-link>
         <router-link class="link-type" :to="'/admin/login'">管理员登录</router-link>
       </div>
     </el-form>
@@ -51,7 +52,7 @@
 </template>
 
 <script setup>
-import { ref, watch, getCurrentInstance } from 'vue'
+import { ref, watch, computed, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Cookies from "js-cookie"
 import { encrypt, decrypt } from "@/utils/jsencrypt"
@@ -63,18 +64,26 @@ const router = useRouter()
 const { proxy } = getCurrentInstance()
 
 const loginForm = ref({
-  username: "",
+  loginName: "",
   password: "",
   rememberMe: false
 })
 
 const loginRules = {
-  username: [{ required: true, trigger: "blur", message: "请输入用户名" }],
+  loginName: [{ required: true, trigger: "blur", message: "请输入用户名/邮箱/手机号" }],
   password: [{ required: true, trigger: "blur", message: "请输入密码" }]
 }
 
 const loading = ref(false)
 const redirect = ref(undefined)
+
+const loginPlaceholder = computed(() => {
+  return '请输入用户名/邮箱/手机号'
+})
+
+const loginIcon = computed(() => {
+  return 'user'
+})
 
 watch(route, (newRoute) => {
     redirect.value = newRoute.query && newRoute.query.redirect
@@ -85,15 +94,19 @@ function handleLogin() {
     if (valid) {
       loading.value = true
       if (loginForm.value.rememberMe) {
-        Cookies.set("student_username", loginForm.value.username, { expires: 30 })
+        Cookies.set("student_loginName", loginForm.value.loginName, { expires: 30 })
         Cookies.set("student_password", encrypt(loginForm.value.password), { expires: 30 })
         Cookies.set("student_rememberMe", loginForm.value.rememberMe, { expires: 30 })
       } else {
-        Cookies.remove("student_username")
+        Cookies.remove("student_loginName")
         Cookies.remove("student_password")
         Cookies.remove("student_rememberMe")
       }
-      userStore.login(loginForm.value).then(() => {
+      const loginData = {
+        username: loginForm.value.loginName,
+        password: loginForm.value.password
+      }
+      userStore.login(loginData).then(() => {
         userStore.getInfo().then(() => {
           router.push({ path: redirect.value || "/student/home", query: { userType: 'student' } })
         }).catch(() => {
@@ -107,11 +120,11 @@ function handleLogin() {
 }
 
 function getCookie() {
-  const username = Cookies.get("student_username")
+  const loginName = Cookies.get("student_loginName")
   const password = Cookies.get("student_password")
   const rememberMe = Cookies.get("student_rememberMe")
   loginForm.value = {
-    username: username === undefined ? loginForm.value.username : username,
+    loginName: loginName === undefined ? loginForm.value.loginName : loginName,
     password: password === undefined ? loginForm.value.password : decrypt(password),
     rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
   }
@@ -170,7 +183,7 @@ html.dark .login {
   background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url("../assets/images/login-background.jpg");
   .login-form {
     background: var(--el-bg-color-overlay) !important;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
   }
 }
 </style>

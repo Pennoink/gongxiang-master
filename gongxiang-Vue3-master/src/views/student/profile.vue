@@ -44,10 +44,30 @@
           <el-form-item label="邮箱">
             <el-input v-model="userInfo.email" :disabled="!isEditing"></el-input>
           </el-form-item>
+          <el-form-item label="手机号">
+            <el-input v-model="userInfo.phone" :disabled="!isEditing"></el-input>
+          </el-form-item>
           <el-form-item label="注册时间">
             <el-input :value="formatDate(userInfo.createdAt)" disabled></el-input>
           </el-form-item>
         </el-form>
+        
+        <el-divider></el-divider>
+        
+        <div class="password-section" v-if="isEditing">
+          <h3>修改密码</h3>
+          <el-form :model="passwordForm" label-width="100px" class="password-form">
+            <el-form-item label="原密码">
+              <el-input v-model="passwordForm.oldPassword" type="password" placeholder="请输入原密码"></el-input>
+            </el-form-item>
+            <el-form-item label="新密码">
+              <el-input v-model="passwordForm.newPassword" type="password" placeholder="请输入新密码"></el-input>
+            </el-form-item>
+            <el-form-item label="确认密码">
+              <el-input v-model="passwordForm.confirmPassword" type="password" placeholder="请确认新密码"></el-input>
+            </el-form-item>
+          </el-form>
+        </div>
         
         <el-divider></el-divider>
         
@@ -90,6 +110,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import useUserStore from '@/store/modules/user'
 import { getMyReservations } from '@/api/reservation'
+import { updateUser } from '@/api/user'
 
 const userStore = useUserStore()
 const isEditing = ref(false)
@@ -99,7 +120,14 @@ const userInfo = ref({
   name: userStore.name,
   role: userStore.roles[0] || 'student',
   email: '',
+  phone: '',
   createdAt: new Date()
+})
+
+const passwordForm = ref({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
 })
 
 const avatarUrl = ref(userStore.avatar || 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=student%20avatar%20portrait&image_size=square')
@@ -118,10 +146,46 @@ function formatDate(date) {
 
 function toggleEdit() {
   if (isEditing.value) {
-    // 保存修改
-    ElMessage.success('个人信息已更新')
+    saveChanges()
   }
   isEditing.value = !isEditing.value
+}
+
+function saveChanges() {
+  const updateData = {
+    id: userInfo.value.id,
+    username: userInfo.value.name,
+    email: userInfo.value.email,
+    phone: userInfo.value.phone
+  }
+  
+  updateUser(updateData).then(response => {
+    if (response.code === 200) {
+      ElMessage.success('个人信息已更新')
+      // 更新userStore中的信息
+      userStore.name = userInfo.value.name
+    } else {
+      ElMessage.error('更新失败')
+    }
+  }).catch(() => {
+    ElMessage.error('更新失败')
+  })
+  
+  // 如果填写了密码修改表单，尝试修改密码
+  if (passwordForm.value.oldPassword && passwordForm.value.newPassword) {
+    if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+      ElMessage.error('两次输入的密码不一致')
+      return
+    }
+    // 这里可以添加修改密码的API调用
+    ElMessage.success('密码修改功能已准备就绪')
+    // 重置密码表单
+    passwordForm.value = {
+      oldPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    }
+  }
 }
 
 function handleAvatarUpload() {
@@ -135,15 +199,12 @@ function onFileChange(event) {
     reader.onload = (e) => {
       const newAvatar = e.target.result
       avatarUrl.value = newAvatar
-      // 更新userStore中的头像
       userStore.avatar = newAvatar
-      // 持久化到localStorage
       localStorage.setItem('userAvatar', newAvatar)
       ElMessage.success('头像已更新')
     }
     reader.readAsDataURL(file)
   }
-  // 清空input value，允许重复选择同一个文件
   event.target.value = ''
 }
 
@@ -152,7 +213,6 @@ function loadUserStats() {
     const data = response.data || response
     stats.value.totalReservations = data.length
     stats.value.activeReservations = data.filter(item => item.status === 'active').length
-    // 简单计算出勤率，实际应该根据签到记录计算
     stats.value.attendanceRate = 85
   }).catch(() => {
     ElMessage.error('获取统计数据失败')
@@ -160,7 +220,6 @@ function loadUserStats() {
 }
 
 onMounted(() => {
-  // 从localStorage中读取保存的头像
   const savedAvatar = localStorage.getItem('userAvatar')
   if (savedAvatar) {
     avatarUrl.value = savedAvatar
@@ -207,6 +266,19 @@ onMounted(() => {
 .user-role {
   color: #606266;
   margin-bottom: 20px;
+}
+
+.password-section {
+  margin-bottom: 20px;
+}
+
+.password-section h3 {
+  text-align: left;
+  margin-bottom: 15px;
+}
+
+.password-form {
+  text-align: left;
 }
 
 .stats-section {

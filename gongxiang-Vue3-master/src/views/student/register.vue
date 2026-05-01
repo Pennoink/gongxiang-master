@@ -13,6 +13,28 @@
           <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
         </el-input>
       </el-form-item>
+      <el-form-item prop="email">
+        <el-input
+          v-model="registerForm.email"
+          type="text"
+          size="large"
+          auto-complete="off"
+          placeholder="请输入邮箱"
+        >
+          <template #prefix><svg-icon icon-class="email" class="el-input__icon input-icon" /></template>
+        </el-input>
+      </el-form-item>
+      <el-form-item prop="phone">
+        <el-input
+          v-model="registerForm.phone"
+          type="text"
+          size="large"
+          auto-complete="off"
+          placeholder="请输入手机号"
+        >
+          <template #prefix><svg-icon icon-class="phone" class="el-input__icon input-icon" /></template>
+        </el-input>
+      </el-form-item>
       <el-form-item prop="password" :rules="registerPwdValidator">
         <el-input
           v-model="registerForm.password"
@@ -72,6 +94,8 @@ const { registerPwdValidator } = usePasswordRule()
 
 const registerForm = ref({
   username: "",
+  email: "",
+  phone: "",
   password: "",
   confirmPassword: ""
 })
@@ -84,10 +108,36 @@ const equalToPassword = (rule, value, callback) => {
   }
 }
 
+const validateEmail = (rule, value, callback) => {
+  if (!value) {
+    callback(new Error("请输入邮箱"))
+  } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) {
+    callback(new Error("请输入有效的邮箱地址"))
+  } else {
+    callback()
+  }
+}
+
+const validatePhone = (rule, value, callback) => {
+  if (!value) {
+    callback(new Error("请输入手机号"))
+  } else if (!/^1[3-9]\d{9}$/.test(value)) {
+    callback(new Error("请输入有效的手机号"))
+  } else {
+    callback()
+  }
+}
+
 const registerRules = {
   username: [
     { required: true, trigger: "blur", message: "请输入您的账号" },
     { min: 2, max: 20, message: "用户账号长度必须介于 2 和 20 之间", trigger: "blur" }
+  ],
+  email: [
+    { required: true, validator: validateEmail, trigger: "blur" }
+  ],
+  phone: [
+    { required: true, validator: validatePhone, trigger: "blur" }
   ],
   confirmPassword: [
     { required: true, trigger: "blur", message: "请再次输入您的密码" },
@@ -103,6 +153,8 @@ function handleRegister() {
       loading.value = true
       const data = {
         username: registerForm.value.username,
+        email: registerForm.value.email,
+        phone: registerForm.value.phone,
         password: registerForm.value.password,
         role: "student"
       }

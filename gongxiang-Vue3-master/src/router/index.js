@@ -26,24 +26,34 @@ export const constantRoutes = [
       }
     ]
   },
-  // 学生端路由
+  // 学生端登录页面（独立，不使用布局）
+  {
+    path: '/student/login',
+    component: () => import('@/views/student/login'),
+    name: 'StudentLogin',
+    meta: { title: '学生登录' },
+    hidden: true
+  },
+  {
+    path: '/student/register',
+    component: () => import('@/views/student/register'),
+    name: 'StudentRegister',
+    meta: { title: '学生注册' },
+    hidden: true
+  },
+  {
+    path: '/student/forgetPassword',
+    component: () => import('@/views/student/forgetPassword'),
+    name: 'ForgetPassword',
+    meta: { title: '找回密码' },
+    hidden: true
+  },
+  // 学生端路由（需要登录后访问）
   {
     path: '/student',
     component: () => import('@/views/student/layout.vue'),
     hidden: true,
     children: [
-      {
-        path: 'login',
-        component: () => import('@/views/student/login'),
-        name: 'StudentLogin',
-        meta: { title: '学生登录' }
-      },
-      {
-        path: 'register',
-        component: () => import('@/views/student/register'),
-        name: 'StudentRegister',
-        meta: { title: '学生注册' }
-      },
       {
         path: 'home',
         component: () => import('@/views/student/home'),

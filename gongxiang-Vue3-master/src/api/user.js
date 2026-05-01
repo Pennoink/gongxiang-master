@@ -66,3 +66,42 @@ export function delUser(userId) {
     method: 'delete'
   })
 }
+
+/**
+ * 通过邮箱找回密码（发送验证码）
+ * @param {Object} data - 包含邮箱的对象
+ * @returns {Promise} - 返回结果
+ */
+export function forgetPasswordByEmail(data) {
+  return request({
+    url: '/user/forgetPassword/email',
+    method: 'post',
+    data: data
+  })
+}
+
+/**
+ * 通过手机号找回密码（发送验证码）
+ * @param {Object} data - 包含手机号的对象
+ * @returns {Promise} - 返回结果
+ */
+export function forgetPasswordByPhone(data) {
+  return request({
+    url: '/user/forgetPassword/phone',
+    method: 'post',
+    data: data
+  })
+}
+
+/**
+ * 重置密码
+ * @param {Object} data - 包含邮箱/手机号和新密码的对象
+ * @returns {Promise} - 返回结果
+ */
+export function resetPassword(data) {
+  return request({
+    url: '/user/resetPassword',
+    method: 'post',
+    data: data
+  })
+}

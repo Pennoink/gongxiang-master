@@ -460,10 +460,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (reservationChart) {
-    reservationChart.destroy()
+    reservationChart.dispose()
   }
   if (roomUsageChart) {
-    roomUsageChart.destroy()
+    roomUsageChart.dispose()
   }
   if (refreshInterval) {
     clearInterval(refreshInterval)
