@@ -39,6 +39,8 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="用户编号" align="center" prop="id" width="100" />
       <el-table-column label="用户名称" align="center" prop="username" />
+      <el-table-column label="邮箱" align="center" prop="email" />
+      <el-table-column label="手机号" align="center" prop="phone" />
       <el-table-column label="用户角色" align="center" prop="role" width="120">
         <template #default="scope">
           <el-tag :type="scope.row.role === 'admin' ? 'primary' : 'success'">
@@ -46,7 +48,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200">
         <template #default="scope">
           <el-button
             link
@@ -54,6 +56,12 @@
             icon="Edit"
             @click="handleUpdate(scope.row)"
           >修改</el-button>
+          <el-button
+            link
+            type="warning"
+            icon="Key"
+            @click="handleResetPassword(scope.row)"
+          >重置密码</el-button>
           <el-button
             link
             type="danger"
@@ -69,8 +77,14 @@
         <el-form-item label="用户名" prop="username">
           <el-input v-model="form.username" placeholder="请输入用户名" />
         </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="form.email" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="手机号" prop="phone">
+          <el-input v-model="form.phone" placeholder="请输入手机号" />
+        </el-form-item>
         <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" placeholder="请输入密码" type="password" show-password />
+          <el-input v-model="form.password" placeholder="请输入密码（修改时为空则不修改）" type="password" show-password />
         </el-form-item>
         <el-form-item label="角色" prop="role">
           <el-radio-group v-model="form.role">
@@ -92,7 +106,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { listUser, addUser, updateUser, delUser } from '@/api/user'
+import { listUser, addUser, updateUser, delUser, adminResetPassword } from '@/api/user'
 
 const loading = ref(true)
 const showSearch = ref(true)
@@ -112,6 +126,8 @@ const queryParams = ref({
 const form = ref({
   id: undefined,
   username: '',
+  email: '',
+  phone: '',
   password: '',
   role: 'student'
 })
@@ -157,6 +173,8 @@ function handleAdd() {
   form.value = {
     id: undefined,
     username: '',
+    email: '',
+    phone: '',
     password: '',
     role: 'student'
   }
@@ -168,11 +186,24 @@ function handleUpdate(row) {
   form.value = {
     id: row.id,
     username: row.username,
+    email: row.email || '',
+    phone: row.phone || '',
     password: '',
     role: row.role
   }
   open.value = true
   title.value = '修改用户'
+}
+
+function handleResetPassword(row) {
+  ElMessageBox.confirm('确认要重置用户 "' + row.username + '" 的密码吗？重置后密码将变为默认密码 "123456"').then(async () => {
+    try {
+      await adminResetPassword(row.id)
+      ElMessage.success('密码重置成功，新密码为：123456')
+    } catch (error) {
+      ElMessage.error('重置密码失败')
+    }
+  }).catch(() => {})
 }
 
 async function submitForm() {

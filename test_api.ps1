@@ -1,0 +1,2 @@
+$body = '{"id":1,"username":"test","email":"test@test.com","phone":"13800138000"}'
+Invoke-WebRequest -Uri 'http://localhost:8080/user' -Method Put -Body $body -ContentType 'application/json' | Select-Object -ExpandProperty Content

@@ -16,6 +16,8 @@ const useUserStore = defineStore(
       name: '',
       nickName: '',
       avatar: '',
+      email: '',
+      phone: '',
       roles: [],
       permissions: []
     }),
@@ -54,6 +56,8 @@ const useUserStore = defineStore(
             this.name = user.userName
             this.nickName = user.nickName
             this.avatar = avatar
+            this.email = user.email || ''
+            this.phone = user.phone || ''
             cache.session.set('pwrChrtype', res.pwdChrtype)
             /* 初始密码提示 */
             if(res.isDefaultModifyPwd) {
@@ -82,6 +86,8 @@ const useUserStore = defineStore(
             this.name = ''
             this.nickName = ''
             this.avatar = ''
+            this.email = ''
+            this.phone = ''
             this.roles = []
             this.permissions = []
             removeToken()

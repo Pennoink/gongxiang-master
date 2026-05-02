@@ -119,8 +119,8 @@ const userInfo = ref({
   id: userStore.id,
   name: userStore.name,
   role: userStore.roles[0] || 'student',
-  email: '',
-  phone: '',
+  email: userStore.email || '',
+  phone: userStore.phone || '',
   createdAt: new Date()
 })
 
@@ -153,22 +153,23 @@ function toggleEdit() {
 
 function saveChanges() {
   const updateData = {
-    id: userInfo.value.id,
+    id: parseInt(userInfo.value.id),
     username: userInfo.value.name,
-    email: userInfo.value.email,
-    phone: userInfo.value.phone
+    email: userInfo.value.email || '',
+    phone: userInfo.value.phone || ''
   }
   
   updateUser(updateData).then(response => {
     if (response.code === 200) {
       ElMessage.success('个人信息已更新')
-      // 更新userStore中的信息
       userStore.name = userInfo.value.name
+      userStore.email = userInfo.value.email
+      userStore.phone = userInfo.value.phone
     } else {
-      ElMessage.error('更新失败')
+      ElMessage.error(response.msg || '更新失败')
     }
-  }).catch(() => {
-    ElMessage.error('更新失败')
+  }).catch(error => {
+    ElMessage.error('更新失败: ' + (error.response?.data?.msg || error.message))
   })
   
   // 如果填写了密码修改表单，尝试修改密码

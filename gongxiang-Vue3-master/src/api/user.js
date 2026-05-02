@@ -94,7 +94,7 @@ export function forgetPasswordByPhone(data) {
 }
 
 /**
- * 重置密码
+ * 重置密码（学生端通过验证码）
  * @param {Object} data - 包含邮箱/手机号和新密码的对象
  * @returns {Promise} - 返回结果
  */
@@ -103,5 +103,17 @@ export function resetPassword(data) {
     url: '/user/resetPassword',
     method: 'post',
     data: data
+  })
+}
+
+/**
+ * 管理员重置用户密码
+ * @param {number} userId - 用户ID
+ * @returns {Promise} - 返回结果
+ */
+export function adminResetPassword(userId) {
+  return request({
+    url: '/user/resetPassword/' + userId,
+    method: 'put'
   })
 }
