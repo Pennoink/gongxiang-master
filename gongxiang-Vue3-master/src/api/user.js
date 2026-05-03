@@ -18,6 +18,17 @@ export function listUser(query) {
 }
 
 /**
+ * 获取所有用户列表（不带分页）
+ * @returns {Promise} - 返回所有用户列表
+ */
+export function getUsers() {
+  return request({
+    url: '/user/all',
+    method: 'get'
+  })
+}
+
+/**
  * 获取用户详情
  * @param {number} userId - 用户ID
  * @returns {Promise} - 返回用户详情数据

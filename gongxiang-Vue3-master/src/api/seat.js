@@ -78,3 +78,23 @@ export function getSeatsByRoom(roomId) {
     method: 'get'
   })
 }
+
+/**
+ * 根据自习室ID和时间段获取座位可用性
+ * @param {number} roomId - 自习室ID
+ * @param {string} date - 日期（yyyy-MM-dd）
+ * @param {string} startTime - 开始时间（HH:mm）
+ * @param {string} endTime - 结束时间（HH:mm）
+ * @returns {Promise} - 返回座位列表数据
+ */
+export function getSeatsAvailability(roomId, date, startTime, endTime) {
+  return request({
+    url: '/seat/room/' + roomId + '/availability',
+    method: 'get',
+    params: {
+      date: date,
+      startTime: startTime,
+      endTime: endTime
+    }
+  })
+}

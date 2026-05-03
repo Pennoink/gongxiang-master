@@ -1,21 +1,59 @@
 <template>
   <div class="app-container">
+    <div class="filter-bar">
+      <el-input
+        v-model="searchKeyword"
+        placeholder="搜索自习室名称或位置"
+        prefix-icon="Search"
+        clearable
+        @keyup.enter="handleSearch"
+      />
+      <el-select v-model="sortBy" placeholder="排序方式" @change="handleSort">
+        <el-option label="按名称排序" value="name" />
+        <el-option label="按位置排序" value="location" />
+        <el-option label="按座位数排序" value="capacity" />
+        <el-option label="按占用率排序" value="occupancy" />
+      </el-select>
+      <el-select v-model="sortOrder" placeholder="排序顺序" @change="handleSort">
+        <el-option label="升序" value="asc" />
+        <el-option label="降序" value="desc" />
+      </el-select>
+      <el-button type="primary" icon="Refresh" @click="refreshData">刷新数据</el-button>
+    </div>
+
+    <div class="stats-bar">
+      <el-statistic title="自习室总数" :value="roomList.length" suffix="个" />
+      <el-statistic title="总座位数" :value="totalSeats" suffix="个" />
+      <el-statistic title="可预约座位" :value="availableSeats" suffix="个" />
+      <el-statistic title="总体占用率" :value="overallOccupancyRate" suffix="%" />
+    </div>
+
     <el-row :gutter="20">
-      <el-col :span="6" v-for="room in studyRoomList" :key="room.id">
+      <el-col :span="6" v-for="room in sortedRoomList" :key="room.id">
         <el-card class="room-card" shadow="hover" @click="selectRoom(room)">
           <template #header>
             <div class="card-header">
               <span>{{ room.name }}</span>
-              <el-tag type="success">
-                开放
+              <el-tag :type="room.status === 'open' ? 'success' : 'warning'">
+                {{ room.status === 'open' ? '开放' : '关闭' }}
               </el-tag>
             </div>
           </template>
           <div class="room-info">
             <p><strong>位置：</strong>{{ room.location }}</p>
+            <p><strong>总座位：</strong>{{ room.capacity }}个</p>
+            <p class="room-rating">
+              <strong>评分：</strong>
+              <el-rate :value="getRoomRating(room.id)" disabled :max="5" />
+              <span class="rating-score">{{ getRoomRating(room.id).toFixed(1) }}</span>
+              <span class="rating-count">({{ getRoomRatingCount(room.id) }}条评价)</span>
+            </p>
           </div>
           <div class="room-status">
-            <span class="available">可预约：{{ getAvailableCount(room.id) }}</span>
+            <div class="status-row">
+              <span class="available">可预约：{{ getAvailableCount(room.id) }}</span>
+              <span class="total">总座位：{{ getTotalCount(room.id) }}</span>
+            </div>
             <div class="usage-info">
               <div class="progress-bar">
                 <div 
@@ -27,11 +65,47 @@
               <span class="occupancy-rate">占用率：{{ getOccupancyRate(room.id) }}%</span>
             </div>
           </div>
+          <div class="card-actions">
+            <el-button size="small" type="primary" @click.stop="openRatingDialog(room)">评价自习室</el-button>
+          </div>
         </el-card>
       </el-col>
     </el-row>
 
     <el-dialog v-model="seatDialogVisible" title="选择座位" width="900px" @close="handleSeatDialogClose">
+      <div class="time-selector-header">
+        <h4>请先选择预约日期和时间段</h4>
+        <el-date-picker
+          v-model="reservationDate"
+          type="date"
+          placeholder="选择日期"
+          :disabled-date="disabledDate"
+          @change="handleDateTimeChange"
+          style="margin-right: 15px;"
+        />
+        <div class="time-slots-header">
+          <el-time-select
+            v-model="startTime"
+            start="08:00"
+            step="00:30"
+            end="22:00"
+            placeholder="开始时间"
+            @change="handleDateTimeChange"
+            style="margin-right: 10px;"
+          />
+          <span class="time-separator">至</span>
+          <el-time-select
+            v-model="endTime"
+            start="08:30"
+            step="00:30"
+            end="22:30"
+            placeholder="结束时间"
+            :min-time="startTime"
+            @change="handleDateTimeChange"
+          />
+        </div>
+      </div>
+      
       <div class="seat-layout">
         <div class="seat-grid">
           <div
@@ -41,7 +115,8 @@
             :class="{
               'seat-available': seat.status === 'available',
               'seat-occupied': seat.status === 'occupied',
-              'seat-selected': selectedSeat && selectedSeat.id === seat.id
+              'seat-selected': selectedSeat && selectedSeat.id === seat.id,
+              'seat-disabled': !canCheckAvailability
             }"
             @click="handleSeatClick(seat)"
           >
@@ -50,43 +125,96 @@
           </div>
         </div>
       </div>
+      
       <div class="seat-legend">
         <span class="legend-item"><span class="legend-color available"></span> 可预约</span>
         <span class="legend-item"><span class="legend-color occupied"></span> 已预约</span>
         <span class="legend-item"><span class="legend-color selected"></span> 已选择</span>
       </div>
-      <div class="time-selector" v-if="selectedSeat">
-        <h4>选择预约时间段</h4>
-        <el-date-picker
-          v-model="reservationDate"
-          type="date"
-          placeholder="选择日期"
-          :disabled-date="disabledDate"
-          style="margin-bottom: 10px;"
-        />
-        <div class="time-slots">
-          <el-time-select
-            v-model="startTime"
-            start="08:00"
-            step="00:30"
-            end="22:00"
-            placeholder="开始时间"
-            style="margin-right: 10px;"
-          />
-          <el-time-select
-            v-model="endTime"
-            start="08:30"
-            step="00:30"
-            end="22:30"
-            placeholder="结束时间"
-            :min-time="startTime"
+      
+      <div class="selected-info" v-if="selectedSeat">
+        <el-card class="selected-seat-card">
+          <div class="selected-info-title">已选择座位</div>
+          <div class="selected-info-content">
+            <p><strong>自习室：</strong>{{ selectedRoom?.name }}</p>
+            <p><strong>座位号：</strong>{{ selectedSeat.seat_number }}</p>
+            <p><strong>预约日期：</strong>{{ reservationDate }}</p>
+            <p><strong>时间段：</strong>{{ startTime }} - {{ endTime }}</p>
+          </div>
+        </el-card>
+      </div>
+      
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="seatDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="showConfirmDialog" :disabled="!canReserve">确认预约</el-button>
+        </span>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="confirmDialogVisible" title="预约确认" width="500px">
+      <div class="confirm-content">
+        <el-descriptions :column="1" border>
+          <el-descriptions-item label="自习室">{{ selectedRoom?.name }}</el-descriptions-item>
+          <el-descriptions-item label="位置">{{ selectedRoom?.location }}</el-descriptions-item>
+          <el-descriptions-item label="座位号">{{ selectedSeat?.seat_number }}</el-descriptions-item>
+          <el-descriptions-item label="预约日期">{{ reservationDate }}</el-descriptions-item>
+          <el-descriptions-item label="时间段">{{ startTime }} - {{ endTime }}</el-descriptions-item>
+        </el-descriptions>
+        <div class="confirm-tips">
+          <el-alert
+            title="温馨提示"
+            type="info"
+            :closable="false"
+            show-icon
+          >
+            <ul>
+              <li>请确认预约信息是否正确</li>
+              <li>预约成功后可在"我的预约"中查看详情</li>
+              <li>如需取消预约，请在预约开始前操作</li>
+            </ul>
+          </el-alert>
+        </div>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="confirmDialogVisible = false">返回修改</el-button>
+          <el-button type="primary" @click="handleConfirmReserve">确认预约</el-button>
+        </span>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="ratingDialogVisible" title="评价自习室" width="500px">
+      <div class="rating-content">
+        <div class="rating-section">
+          <label>总体评分</label>
+          <el-rate v-model="ratingForm.rating" :max="5" show-text />
+        </div>
+        <div class="rating-section">
+          <label>清洁度评分</label>
+          <el-rate v-model="ratingForm.cleanlinessRating" :max="5" show-text />
+        </div>
+        <div class="rating-section">
+          <label>噪音水平评分</label>
+          <el-rate v-model="ratingForm.noiseLevel" :max="5" show-text />
+          <span class="noise-hint">（1=安静，5=吵闹）</span>
+        </div>
+        <div class="rating-section">
+          <label>评价内容</label>
+          <el-input 
+            v-model="ratingForm.comment" 
+            type="textarea"
+            :rows="4"
+            placeholder="请输入您对自习室的评价..."
+            maxlength="500"
+            show-word-limit
           />
         </div>
       </div>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="seatDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleReserve" :disabled="!canReserve">确认预约</el-button>
+          <el-button @click="ratingDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleSubmitRating">提交评价</el-button>
         </span>
       </template>
     </el-dialog>
@@ -98,9 +226,11 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listStudyRoom, getStudyRoom, getRoomUsage } from '@/api/studyRoom'
-import { listSeat, getSeatsByRoom } from '@/api/seat'
+import { listSeat, getSeatsByRoom, getSeatsAvailability } from '@/api/seat'
 import { addReservation } from '@/api/reservation'
+import { getRoomRatingSummary, createRoomRating } from '@/api/rating'
 import useUserStore from '@/store/modules/user'
+import request from '@/utils/request'
 
 /**
  * 路由实例
@@ -168,9 +298,126 @@ const roomUsage = ref({})
 let usageRefreshInterval = null
 
 /**
- * 自习室列表计算属性
+ * 预约确认对话框可见性
  */
-const studyRoomList = computed(() => roomList.value)
+const confirmDialogVisible = ref(false)
+
+/**
+ * 评分对话框可见性
+ */
+const ratingDialogVisible = ref(false)
+
+/**
+ * 评分表单
+ */
+const ratingForm = ref({
+  rating: 5,
+  cleanlinessRating: 5,
+  noiseLevel: 1,
+  comment: ''
+})
+
+/**
+ * 自习室评分缓存
+ */
+const roomRatingCache = ref({})
+
+/**
+ * 当前评分的自习室ID
+ */
+const ratingRoomId = ref(null)
+
+/**
+ * 是否可以检查座位可用性（日期和时间都已选择）
+ */
+const canCheckAvailability = computed(() => {
+  return reservationDate.value && startTime.value && endTime.value
+})
+
+/**
+ * 搜索关键词
+ */
+const searchKeyword = ref('')
+
+/**
+ * 排序字段
+ */
+const sortBy = ref('name')
+
+/**
+ * 排序顺序
+ */
+const sortOrder = ref('asc')
+
+/**
+ * 总座位数
+ */
+const totalSeats = computed(() => {
+  return allSeatList.value.length
+})
+
+/**
+ * 可预约座位数
+ */
+const availableSeats = computed(() => {
+  return allSeatList.value.filter(s => s.status === 'available').length
+})
+
+/**
+ * 总体占用率
+ */
+const overallOccupancyRate = computed(() => {
+  if (totalSeats.value === 0) return 0
+  const occupied = totalSeats.value - availableSeats.value
+  return Math.round((occupied / totalSeats.value) * 100)
+})
+
+/**
+ * 搜索和排序后的自习室列表
+ */
+const sortedRoomList = computed(() => {
+  let result = [...roomList.value]
+  
+  // 搜索过滤
+  if (searchKeyword.value) {
+    const keyword = searchKeyword.value.toLowerCase()
+    result = result.filter(room => 
+      room.name.toLowerCase().includes(keyword) || 
+      room.location.toLowerCase().includes(keyword)
+    )
+  }
+  
+  // 排序
+  result.sort((a, b) => {
+    let comparison = 0
+    switch (sortBy.value) {
+      case 'name':
+        comparison = a.name.localeCompare(b.name)
+        break
+      case 'location':
+        comparison = a.location.localeCompare(b.location)
+        break
+      case 'capacity':
+        comparison = a.capacity - b.capacity
+        break
+      case 'occupancy':
+        const rateA = roomUsage.value[a.id]?.occupancyRate || 0
+        const rateB = roomUsage.value[b.id]?.occupancyRate || 0
+        comparison = rateA - rateB
+        break
+      default:
+        comparison = a.id - b.id
+    }
+    return sortOrder.value === 'asc' ? comparison : -comparison
+  })
+  
+  return result
+})
+
+/**
+ * 自习室列表计算属性（兼容旧代码）
+ */
+const studyRoomList = computed(() => sortedRoomList.value)
 
 /**
  * 是否可以预约
@@ -199,6 +446,72 @@ function getAvailableCount(roomId) {
     return seatRoomId === roomId && s.status === 'available'
   })
   return seats.length
+}
+
+/**
+ * 获取自习室总座位数
+ * @param {number} roomId 自习室ID
+ * @returns {number} 总座位数
+ */
+function getTotalCount(roomId) {
+  const room = roomList.value.find(r => r.id === roomId)
+  return room ? room.capacity : 0
+}
+
+/**
+ * 获取自习室评分
+ * @param {number} roomId 自习室ID
+ * @returns {number} 评分
+ */
+function getRoomRating(roomId) {
+  const ratingData = roomRatingCache.value[roomId]
+  return ratingData ? ratingData.averageRating : 0
+}
+
+/**
+ * 获取自习室评价数量
+ * @param {number} roomId 自习室ID
+ * @returns {number} 评价数量
+ */
+function getRoomRatingCount(roomId) {
+  const ratingData = roomRatingCache.value[roomId]
+  return ratingData ? ratingData.totalRatings : 0
+}
+
+/**
+ * 加载自习室评分数据
+ */
+function loadRoomRatings() {
+  roomList.value.forEach(room => {
+    getRoomRatingSummary(room.id).then(response => {
+      if (response.code === 200) {
+        roomRatingCache.value[room.id] = response.data
+      }
+    })
+  })
+}
+
+/**
+ * 处理搜索
+ */
+function handleSearch() {
+  // 搜索通过计算属性自动实现
+}
+
+/**
+ * 处理排序
+ */
+function handleSort() {
+  // 排序通过计算属性自动实现
+}
+
+/**
+ * 刷新数据
+ */
+function refreshData() {
+  loadRooms()
+  loadAllSeats()
+  ElMessage.success('数据已刷新')
 }
 
 /**
@@ -264,20 +577,24 @@ function formatDateToString(date) {
 }
 
 /**
- * 处理座位点击
- * @param {Object} seat 座位对象
- */
-function handleSeatClick(seat) {
-  if (seat.status === 'occupied') {
-    ElMessage.warning('该座位已被预约')
-    return
-  }
-  if (selectedSeat.value && selectedSeat.value.id === seat.id) {
-    selectedSeat.value = null
-  } else {
-    selectedSeat.value = seat
-  }
-}
+     * 处理座位点击
+     * @param {Object} seat 座位对象
+     */
+    function handleSeatClick(seat) {
+      if (!canCheckAvailability.value) {
+        ElMessage.warning('请先选择预约日期和时间段')
+        return
+      }
+      if (seat.status === 'occupied') {
+        ElMessage.warning('该座位在所选时间段已被预约')
+        return
+      }
+      if (selectedSeat.value && selectedSeat.value.id === seat.id) {
+        selectedSeat.value = null
+      } else {
+        selectedSeat.value = seat
+      }
+    }
 
 /**
  * 处理座位对话框关闭
@@ -287,12 +604,80 @@ function handleSeatDialogClose() {
   reservationDate.value = ''
   startTime.value = ''
   endTime.value = ''
+  confirmDialogVisible.value = false
 }
 
 /**
- * 处理预约
+     * 处理日期时间变化，刷新座位占用状态
+     */
+    function handleDateTimeChange() {
+      if (!selectedRoom.value) {
+        return
+      }
+      if (canCheckAvailability.value) {
+        loadSeatsWithTimeRange(selectedRoom.value.id)
+      } else {
+        // 如果日期或时间不完整，加载默认座位列表
+        loadSeats(selectedRoom.value.id)
+      }
+    }
+
+/**
+     * 根据时间段加载座位状态
+     * @param {number} roomId 自习室ID
+     */
+    function loadSeatsWithTimeRange(roomId) {
+      if (!reservationDate.value || !startTime.value || !endTime.value) {
+        return
+      }
+      
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/
+      const timeRegex = /^\d{2}:\d{2}$/
+      
+      if (!dateRegex.test(reservationDate.value)) {
+        console.warn('Invalid date format:', reservationDate.value)
+        return
+      }
+      if (!timeRegex.test(startTime.value)) {
+        console.warn('Invalid start time format:', startTime.value)
+        return
+      }
+      if (!timeRegex.test(endTime.value)) {
+        console.warn('Invalid end time format:', endTime.value)
+        return
+      }
+      
+      getSeatsAvailability(roomId, reservationDate.value, startTime.value, endTime.value)
+        .then(response => {
+          if (response.code === 200) {
+            const data = response.data || response
+            currentRoomSeatList.value = data.map(seat => ({
+              ...seat,
+              seat_number: seat.seatNumber || seat.seat_number,
+              room_id: seat.studyRoom?.id || seat.room_id
+            }))
+          }
+        }).catch((error) => {
+          console.warn('Failed to load seats availability:', error)
+          loadSeats(roomId)
+        })
+    }
+
+/**
+ * 显示预约确认对话框
  */
-function handleReserve() {
+function showConfirmDialog() {
+  if (!canReserve.value) {
+    ElMessage.warning('请选择座位和时间段')
+    return
+  }
+  confirmDialogVisible.value = true
+}
+
+/**
+ * 处理确认预约
+ */
+function handleConfirmReserve() {
   if (!canReserve.value) {
     ElMessage.warning('请选择座位和时间段')
     return
@@ -379,6 +764,68 @@ function loadRoomUsage() {
     }
   }).catch(() => {
     ElMessage.error('获取自习室使用情况失败')
+  })
+}
+
+/**
+ * 打开评分对话框
+ * @param {object} room 自习室对象
+ */
+function openRatingDialog(room) {
+  ratingRoomId.value = room.id
+  ratingForm.value = {
+    rating: 5,
+    cleanlinessRating: 5,
+    noiseLevel: 1,
+    comment: ''
+  }
+  ratingDialogVisible.value = true
+}
+
+/**
+ * 处理提交评分
+ */
+function handleSubmitRating() {
+  if (!ratingRoomId.value) {
+    ElMessage.warning('请选择自习室')
+    return
+  }
+  if (!userStore.id) {
+    ElMessage.error('用户信息获取失败，请重新登录')
+    return
+  }
+
+  const ratingData = {
+    roomId: ratingRoomId.value,
+    userId: userStore.id,
+    userName: userStore.name,
+    rating: ratingForm.value.rating,
+    comment: ratingForm.value.comment,
+    cleanlinessRating: ratingForm.value.cleanlinessRating,
+    noiseLevel: ratingForm.value.noiseLevel
+  }
+
+  createRoomRating(ratingData).then(response => {
+    if (response.code === 200) {
+      ElMessage.success('评价成功')
+      ratingDialogVisible.value = false
+      // 更新评分缓存
+      if (roomRatingCache.value[ratingRoomId.value]) {
+        roomRatingCache.value[ratingRoomId.value].totalRatings++
+        const currentAvg = roomRatingCache.value[ratingRoomId.value].averageRating
+        const newAvg = ((currentAvg * (roomRatingCache.value[ratingRoomId.value].totalRatings - 1) + ratingForm.value.rating) / roomRatingCache.value[ratingRoomId.value].totalRatings)
+        roomRatingCache.value[ratingRoomId.value].averageRating = newAvg
+      } else {
+        roomRatingCache.value[ratingRoomId.value] = {
+          averageRating: ratingForm.value.rating,
+          totalRatings: 1
+        }
+      }
+    } else {
+      ElMessage.error(response.msg || '评价失败')
+    }
+  }).catch(error => {
+    ElMessage.error(error.msg || '评价失败')
   })
 }
 
@@ -604,5 +1051,163 @@ onUnmounted(() => {
 .time-slots {
   display: flex;
   justify-content: flex-start;
+}
+
+/* 时间选择器头部样式 */
+.time-selector-header {
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+
+.time-selector-header h4 {
+  margin-bottom: 15px;
+  font-size: 14px;
+  color: #606266;
+}
+
+/* 时间槽头部样式 */
+.time-slots-header {
+  display: flex;
+  align-items: center;
+}
+
+/* 时间分隔符样式 */
+.time-separator {
+  margin: 0 10px;
+  color: #909399;
+}
+
+/* 禁用座位样式 */
+.seat-disabled {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}
+
+/* 已选信息样式 */
+.selected-info {
+  margin-top: 20px;
+}
+
+.selected-seat-card {
+  border: 1px solid #e4e7ed;
+}
+
+.selected-info-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #303133;
+  margin-bottom: 10px;
+}
+
+.selected-info-content p {
+  margin: 8px 0;
+  font-size: 14px;
+  color: #606266;
+}
+
+/* 确认对话框内容样式 */
+.confirm-content {
+  padding: 10px;
+}
+
+.confirm-tips {
+  margin-top: 20px;
+}
+
+.confirm-tips ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #606266;
+}
+
+/* 过滤栏样式 */
+.filter-bar {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding: 15px 20px;
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.filter-bar .el-input {
+  width: 250px;
+}
+
+.filter-bar .el-select {
+  width: 150px;
+}
+
+/* 统计栏样式 */
+.stats-bar {
+  display: flex;
+  gap: 20px;
+  padding: 20px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  margin-bottom: 20px;
+}
+
+/* 状态行样式 */
+.status-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* 总座位数样式 */
+.total {
+  color: #606266;
+  font-weight: bold;
+}
+
+/* 评分样式 */
+.room-rating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 !important;
+}
+
+.rating-score {
+  font-weight: bold;
+  color: #e6a23c;
+  font-size: 14px;
+}
+
+.rating-count {
+  color: #909399;
+  font-size: 12px;
+}
+
+/* 卡片操作按钮 */
+.card-actions {
+  margin-top: 15px;
+  text-align: right;
+}
+
+/* 评分对话框样式 */
+.rating-content {
+  padding: 10px;
+}
+
+.rating-section {
+  margin-bottom: 20px;
+}
+
+.rating-section label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.noise-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-left: 10px;
 }
 </style>

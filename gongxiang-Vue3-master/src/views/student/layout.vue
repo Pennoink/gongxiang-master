@@ -8,13 +8,14 @@
           <el-dropdown @command="handleCommand">
             <span class="el-dropdown-link">
               <el-avatar :size="32" :src="userStore.avatar" />
+              <span class="notification-badge" v-if="unreadCount > 0">{{ unreadCount }}</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="home">首页</el-dropdown-item>
                 <el-dropdown-item command="myReservations">我的预约</el-dropdown-item>
                 <el-dropdown-item command="attendance">签到签退</el-dropdown-item>
-                <el-dropdown-item command="notifications">系统通知</el-dropdown-item>
+                <el-dropdown-item command="notificationCenter">消息中心</el-dropdown-item>
                 <el-dropdown-item command="profile">个人中心</el-dropdown-item>
                 <el-dropdown-item command="logout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
@@ -30,11 +31,14 @@
 </template>
 
 <script setup>
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import useUserStore from '@/store/modules/user'
+import { getUnreadCount } from '@/api/notification'
 
 const router = useRouter()
 const userStore = useUserStore()
+const unreadCount = ref(0)
 
 function handleCommand(command) {
   if (command === 'logout') {
@@ -47,12 +51,28 @@ function handleCommand(command) {
     router.push('/student/home')
   } else if (command === 'attendance') {
     router.push('/student/attendance')
-  } else if (command === 'notifications') {
-    router.push('/student/notifications')
+  } else if (command === 'notificationCenter') {
+    router.push('/student/notificationCenter')
   } else if (command === 'profile') {
     router.push('/student/profile')
   }
 }
+
+function loadUnreadCount() {
+  if (!userStore.id) return
+  getUnreadCount(userStore.id).then(response => {
+    if (response.code === 200) {
+      unreadCount.value = response.data || 0
+    }
+  }).catch(() => {
+    unreadCount.value = 0
+  })
+}
+
+onMounted(() => {
+  loadUnreadCount()
+  setInterval(loadUnreadCount, 60000)
+})
 </script>
 
 <style scoped>
@@ -81,15 +101,38 @@ function handleCommand(command) {
 .user-info {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
 }
+
 .username {
   font-size: 14px;
+  margin-right: 8px;
 }
+
 .el-dropdown-link {
   cursor: pointer;
   display: flex;
   align-items: center;
+  position: relative;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  background-color: #f56c6c;
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  border: 2px solid #409eff;
 }
 .student-main {
   max-width: 1200px;

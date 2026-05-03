@@ -151,3 +151,33 @@ export function renewReservation(reservationId, newEndTime) {
     }
   })
 }
+
+/**
+ * 修改预约（支持修改时间和座位）
+ * @param {number} reservationId - 预约ID
+ * @param {Object} data - 修改数据（包含seatId, reservationDate, startTime, endTime）
+ * @returns {Promise} - 返回修改结果
+ */
+export function modifyReservation(reservationId, data) {
+  return request({
+    url: '/reservation/update/' + reservationId,
+    method: 'put',
+    data: data
+  })
+}
+
+/**
+ * 获取用户预约统计数据
+ * @param {number} userId - 用户ID
+ * @returns {Promise} - 返回统计数据
+ */
+export function getUserStatistics(userId) {
+  const numericUserId = parseInt(userId)
+  if (isNaN(numericUserId)) {
+    return Promise.reject(new Error('无效的用户ID'))
+  }
+  return request({
+    url: '/reservation/statistics/' + numericUserId,
+    method: 'get'
+  })
+}

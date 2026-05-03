@@ -47,7 +47,9 @@ const menuList = [
   { path: '/admin/seatManage', title: '座位管理' },
   { path: '/admin/userManage', title: '用户管理' },
   { path: '/admin/reservationManage', title: '预约管理' },
+  { path: '/admin/ratingManage', title: '评价管理' },
   { path: '/admin/statistics', title: '统计分析' },
+  { path: '/admin/sendNotification', title: '发送通知' },
   { path: '/admin/systemSetting', title: '系统设置' }
 ]
 

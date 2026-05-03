@@ -85,10 +85,10 @@ export const constantRoutes = [
         meta: { title: '个人中心' }
       },
       {
-        path: 'notifications',
-        component: () => import('@/views/student/notifications'),
-        name: 'Notifications',
-        meta: { title: '系统通知' }
+        path: 'notificationCenter',
+        component: () => import('@/views/student/notificationCenter.vue'),
+        name: 'NotificationCenter',
+        meta: { title: '消息中心' }
       }
     ]
   },
@@ -143,6 +143,18 @@ export const constantRoutes = [
         component: () => import('@/views/admin/statistics'),
         name: 'AdminStatistics',
         meta: { title: '统计分析' }
+      },
+      {
+        path: 'ratingManage',
+        component: () => import('@/views/admin/ratingManage.vue'),
+        name: 'AdminRatingManage',
+        meta: { title: '评价管理' }
+      },
+      {
+        path: 'sendNotification',
+        component: () => import('@/views/admin/sendNotification.vue'),
+        name: 'AdminSendNotification',
+        meta: { title: '发送通知' }
       },
       {
         path: 'systemSetting',
